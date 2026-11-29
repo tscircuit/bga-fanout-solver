@@ -1,4 +1,5 @@
 import type { SimpleRouteJson } from "@tscircuit/core"
+import { extractPreviousTraceGeometry } from "./extractPreviousTraceGeometry"
 import {
   compareCanonicalNetOrder,
   getPointObstacle,
@@ -7,13 +8,7 @@ import {
   Q,
   toCanonical,
 } from "./geometry"
-import type {
-  FanoutModel,
-  FanoutNet,
-  FanoutPad,
-  LayeredSegment,
-  LayeredVia,
-} from "./types"
+import type { FanoutModel, FanoutNet, FanoutPad } from "./types"
 
 export const buildFanoutModel = (sourceInput: SimpleRouteJson): FanoutModel => {
   const input = structuredClone(sourceInput)
@@ -175,35 +170,10 @@ export const buildFanoutModel = (sourceInput: SimpleRouteJson): FanoutModel => {
     toCanonical(axisSign, { x: input.bounds.minX, y: input.bounds.minY }),
     toCanonical(axisSign, { x: input.bounds.maxX, y: input.bounds.maxY }),
   ]
-  const previousSegments: LayeredSegment[] = []
-  const previousVias: LayeredVia[] = []
-  for (const trace of input.traces ?? []) {
-    let priorWire:
-      | { route_type: "wire"; x: number; y: number; layer: string }
-      | undefined
-    for (const routePoint of trace.route) {
-      if (routePoint.route_type === "wire") {
-        if (priorWire && priorWire.layer === routePoint.layer) {
-          previousSegments.push({
-            a: toCanonical(axisSign, priorWire),
-            b: toCanonical(axisSign, routePoint),
-            layer: routePoint.layer,
-            connectionName: trace.connection_name,
-          })
-        }
-        priorWire = routePoint
-      } else if (routePoint.route_type === "via") {
-        previousVias.push({
-          ...toCanonical(axisSign, routePoint),
-          fromLayer: routePoint.from_layer,
-          toLayer: routePoint.to_layer,
-        })
-        priorWire = undefined
-      } else {
-        priorWire = undefined
-      }
-    }
-  }
+  const { previousSegments, previousVias } = extractPreviousTraceGeometry({
+    traces: input.traces ?? [],
+    axisSign,
+  })
 
   return {
     input,
