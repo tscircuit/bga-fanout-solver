@@ -246,10 +246,10 @@ export const segmentDistance = (
   const secondCrossStart = cross(secondStart, secondEnd, firstStart)
   const secondCrossEnd = cross(secondStart, secondEnd, firstEnd)
   if (
-    ((firstCrossStart > EPS && firstCrossEnd < -EPS) ||
-      (firstCrossStart < -EPS && firstCrossEnd > EPS)) &&
-    ((secondCrossStart > EPS && secondCrossEnd < -EPS) ||
-      (secondCrossStart < -EPS && secondCrossEnd > EPS))
+    ((firstCrossStart > 0 && firstCrossEnd < 0) ||
+      (firstCrossStart < 0 && firstCrossEnd > 0)) &&
+    ((secondCrossStart > 0 && secondCrossEnd < 0) ||
+      (secondCrossStart < 0 && secondCrossEnd > 0))
   ) {
     return 0
   }
@@ -371,18 +371,18 @@ const segmentIntersectsExpandedObstacle = (
       Math.max(obstacle.width, obstacle.height) / 2 + clearance
     )
   }
-  const halfWidth = obstacle.width / 2 + clearance
-  const halfHeight = obstacle.height / 2 + clearance
+  const halfWidth = obstacle.width / 2 + clearance - EPS
+  const halfHeight = obstacle.height / 2 + clearance - EPS
+  if (halfWidth <= 0 || halfHeight <= 0) {
+    return false
+  }
   if (
-    Math.abs(localStart.x) <= halfWidth + EPS &&
-    Math.abs(localStart.y) <= halfHeight + EPS
+    Math.abs(localStart.x) < halfWidth &&
+    Math.abs(localStart.y) < halfHeight
   ) {
     return true
   }
-  if (
-    Math.abs(localEnd.x) <= halfWidth + EPS &&
-    Math.abs(localEnd.y) <= halfHeight + EPS
-  ) {
+  if (Math.abs(localEnd.x) < halfWidth && Math.abs(localEnd.y) < halfHeight) {
     return true
   }
   const corners = [
@@ -398,7 +398,7 @@ const segmentIntersectsExpandedObstacle = (
         localEnd,
         corner,
         corners[(index + 1) % corners.length]!,
-      ) <= EPS,
+      ) === 0,
   )
 }
 
@@ -530,8 +530,16 @@ export const isViaLegal = ({
   netKey: string
   committedGeometry: readonly PowerPlaneCandidateGeometry[]
 }) => {
-  const requiredPadDistance =
-    model.rules.viaDiameter / 2 + model.rules.viaToPadClearance
+  const viaRadius = model.rules.viaDiameter / 2
+  if (
+    via.x - viaRadius < model.routingBounds.minX - EPS ||
+    via.x + viaRadius > model.routingBounds.maxX + EPS ||
+    via.y - viaRadius < model.routingBounds.minY - EPS ||
+    via.y + viaRadius > model.routingBounds.maxY + EPS
+  ) {
+    return false
+  }
+  const requiredPadDistance = viaRadius + model.rules.viaToPadClearance
   if (
     model.pads.some(
       (pad) => distance(pad, via) + EPS < pad.radius + requiredPadDistance,
@@ -620,8 +628,10 @@ export const containsPoint = (pour: PowerPlanePour, point: Point) => {
 export const layerIndex = (layer: string, layerCount: number) => {
   if (layer === "top") return 0
   if (layer === "bottom") return layerCount - 1
-  const match = /^inner(\d+)$/.exec(layer)
-  return match ? Number(match[1]) : Number.POSITIVE_INFINITY
+  const match = /^inner([1-9]\d*)$/.exec(layer)
+  if (!match) return Number.POSITIVE_INFINITY
+  const inner = Number(match[1])
+  return inner < layerCount - 1 ? inner : Number.POSITIVE_INFINITY
 }
 
 export const compareLayers = (first: string, second: string) => {

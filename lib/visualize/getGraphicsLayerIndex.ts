@@ -6,7 +6,7 @@ export const getGraphicsLayerIndex = (
     return null
   }
 
-  const firstLayer = layer.split(",")[0]
+  const firstLayer = layer.split(",")[0]?.trim()
   if (!firstLayer) {
     return null
   }
@@ -22,9 +22,10 @@ export const getGraphicsLayerIndex = (
     return layerCount - 1
   }
 
-  const innerLayerMatch = /^inner(\d+)$/.exec(firstLayer)
+  const innerLayerMatch = /^inner([1-9]\d*)$/.exec(firstLayer)
   if (innerLayerMatch) {
-    return Number(innerLayerMatch[1])
+    const innerIndex = Number(innerLayerMatch[1])
+    return innerIndex < layerCount - 1 ? innerIndex : null
   }
 
   return null
